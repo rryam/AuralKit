@@ -191,13 +191,14 @@ extension SpeechSession {
         }
 
         do {
-            try await reset()
+            try resetAudioCapture()
         } catch {
             if Self.shouldLog(.error) {
                 Self.logger.error(
                     "Failed to reset audio engine after route change: \(error.localizedDescription, privacy: .public)"
                 )
             }
+            await endTranscription(error: error, generation: sessionGeneration)
         }
 
         publishCurrentAudioInputInfo()
@@ -279,7 +280,7 @@ extension SpeechSession {
 #elseif os(macOS)
     func handleEngineConfigurationChange() async {
         do {
-            try await reset()
+            try resetAudioCapture()
         } catch {
             if Self.shouldLog(.error) {
                 let desc = error.localizedDescription
@@ -287,6 +288,7 @@ extension SpeechSession {
                     "Failed to reset audio engine after configuration change: \(desc, privacy: .public)"
                 )
             }
+            await endTranscription(error: error, generation: sessionGeneration)
         }
 
         publishCurrentAudioInputInfo()
@@ -348,7 +350,7 @@ extension SpeechSession {
     }
 #endif
 
-    func reset() async throws {
+    private func resetAudioCapture() throws {
         if Self.shouldLog(.debug) {
             Self.logger.debug("Resetting audio engine")
         }
