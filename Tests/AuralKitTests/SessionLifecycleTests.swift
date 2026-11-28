@@ -212,6 +212,34 @@ struct SpeechSessionLifecycleTests {
         #expect(session.recognizerTask == nil)
     }
 
+#if os(macOS)
+    @Test("A microphone restart failure closes the result stream")
+    @MainActor
+    func microphoneRestartFailureClosesResults() async {
+        let session = SpeechSession(inputProviderPreference: .legacy)
+        let (results, resultBuilder) = AsyncThrowingStream<SpeechTranscriber.Result, Error>.makeStream()
+        session.continuation = .speech(resultBuilder)
+        session.streamingMode = .liveMicrophone
+        session.isAudioStreaming = true
+        session.setStatus(.transcribing)
+
+        await session.handleEngineConfigurationChange()
+
+        do {
+            try await awaitResult(timeout: 3) {
+                for try await _ in results { Issue.record("Expected no results") }
+            }
+            Issue.record("Expected the microphone restart error")
+        } catch SpeechSessionError.invalidAudioDataType {
+        } catch {
+            Issue.record(error)
+        }
+        #expect(session.status == .idle)
+        #expect(session.continuation == nil)
+        await session.cancelTranscribing()
+    }
+#endif
+
     /// Pausing is only meaningful for live capture; during file transcription it must be
     /// refused (previously, resuming a "paused" file session started the microphone).
     @Test("Pause is refused during file transcription")
